@@ -12,6 +12,7 @@
     results: document.getElementById("screen-results")
   };
   var progressEl = document.getElementById("progress");
+  var barEl = document.getElementById("progress-bar");
   var questionEl = document.getElementById("question-text");
   var optionsEl = document.getElementById("options");
   var feedbackEl = document.getElementById("feedback");
@@ -79,6 +80,8 @@
     var dark = theme === "dark";
     themeBtn.textContent = dark ? "☀️ Light" : "🌙 Dark";
     themeBtn.setAttribute("aria-pressed", String(dark));
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#161310" : "#fffbf2");
     save("quiz-theme", theme);
   }
   themeBtn.addEventListener("click", function () {
@@ -146,13 +149,26 @@
     state.round = shuffle(poolFor(category)).slice(0, ROUND_LENGTH);
     state.index = 0;
     state.score = 0;
+    barEl.innerHTML = "";
+    for (var s = 0; s < state.round.length; s++) {
+      barEl.appendChild(document.createElement("span"));
+    }
     show("quiz");
     renderQuestion();
   }
 
+  function updateBar(doneCount) {
+    var segs = barEl.children;
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].className = i < doneCount ? "done" : "";
+    }
+  }
+
   function renderQuestion() {
+    if (speechOK) window.speechSynthesis.cancel();
     var q = state.round[state.index];
     state.answered = false;
+    updateBar(state.index);
 
     progressEl.textContent =
       "Question " + (state.index + 1) + " of " + state.round.length +
@@ -170,9 +186,17 @@
       btn.type = "button";
       btn.className = "option-btn";
       btn.dataset.text = text;
-      btn.innerHTML = '<span class="option-num" aria-hidden="true">' +
-        (i + 1) + '.</span>';
-      btn.appendChild(document.createTextNode(text));
+
+      var badge = document.createElement("span");
+      badge.className = "option-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = String(i + 1);
+      btn.appendChild(badge);
+
+      var label = document.createElement("span");
+      label.textContent = text;
+      btn.appendChild(label);
+
       btn.setAttribute("aria-label", "Option " + (i + 1) + ": " + text);
       btn.addEventListener("click", function () { answer(btn, text === q.a); });
       optionsEl.appendChild(btn);
@@ -191,18 +215,18 @@
     for (var i = 0; i < btns.length; i++) {
       var b = btns[i];
       b.disabled = true;
+      var badge = b.querySelector(".option-badge");
       if (b.dataset.text === q.a) {
         b.classList.add("is-correct");
-        b.innerHTML = "✓ ";
-        b.appendChild(document.createTextNode(b.dataset.text));
+        badge.textContent = "✓";
       } else if (b === chosenBtn) {
         b.classList.add("is-wrong");
-        b.innerHTML = "✗ ";
-        b.appendChild(document.createTextNode(b.dataset.text));
+        badge.textContent = "✗";
       } else {
         b.classList.add("is-faded");
       }
     }
+    updateBar(state.index + 1);
 
     var spoken;
     if (isRight) {
